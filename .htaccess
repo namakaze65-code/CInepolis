@@ -1,0 +1,10 @@
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Lindungi file konfigurasi sensitif di root saat diakses lewat XAMPP htdocs
+    RewriteRule ^(\.env|composer\.(json|lock)|artisan|Dockerfile\.vercel|package\.json|phpunit\.xml)$ - [F,L,NC]
+
+    # Arahkan semua request ke folder public/ Laravel
+    RewriteCond %{REQUEST_URI} !/public/
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
