@@ -13,3 +13,4 @@ storage/framework/cache/data/*
 database/*.sql
 database/*.sqlite
 *.zip
+bootstrap/cache/*.php
