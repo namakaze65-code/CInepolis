@@ -16,6 +16,7 @@ use App\Models\MasterUser;
 use App\Models\TransaksiTiket;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Tests\TestCase;
 
 class RubricScore100Test extends TestCase
@@ -295,5 +296,69 @@ class RubricScore100Test extends TestCase
         // 5. Logout and verify kasiruji can login with updated password
         $this->post('/logout')->assertRedirect(route('login'));
         $this->post('/login', ['username' => 'kasiruji', 'password' => 'baru5678'])->assertRedirect(route('dashboard'));
+    }
+
+    public function test_05_film_poster_upload_base64_file_and_long_url(): void
+    {
+        $admin = MasterUser::where('username', 'admin')->first();
+        $this->actingAs($admin);
+        $genre = MasterGenre::firstOrFail();
+
+        // 1. Upload via browser-compressed base64 poster_data
+        $tinyPngBase64 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+        $this->post('/master/film', [
+            'id_genre' => $genre->id_genre,
+            'judul_film' => 'Film Upload Base64',
+            'durasi' => 110,
+            'rating_usia' => 'R13+',
+            'sinopsis' => 'Tes upload poster base64',
+            'poster_data' => $tinyPngBase64,
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $f1 = MasterFilm::where('judul_film', 'Film Upload Base64')->firstOrFail();
+        $this->assertEquals($tinyPngBase64, $f1->posterSrc());
+        $this->get('/master/film')->assertOk()->assertSee($tinyPngBase64);
+
+        // Editing title without uploading new poster must preserve existing poster
+        $this->put("/master/film/{$f1->id_film}", [
+            'id_genre' => $genre->id_genre,
+            'judul_film' => 'Film Upload Base64 Rev',
+            'durasi' => 115,
+            'rating_usia' => 'R13+',
+            'sinopsis' => 'Sinopsis baru',
+        ])->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertEquals($tinyPngBase64, $f1->fresh()->posterSrc());
+
+        // 2. Upload via raw multipart file upload (poster_file)
+        $pngBytes = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
+        $fakeFile = UploadedFile::fake()->createWithContent('poster-tes.png', $pngBytes);
+        $this->post('/master/film', [
+            'id_genre' => $genre->id_genre,
+            'judul_film' => 'Film Upload Multipart',
+            'durasi' => 120,
+            'rating_usia' => 'SU',
+            'sinopsis' => 'Tes multipart upload',
+            'poster_file' => $fakeFile,
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $f2 = MasterFilm::where('judul_film', 'Film Upload Multipart')->firstOrFail();
+        $this->assertStringStartsWith('data:image/', (string) $f2->posterSrc());
+
+        // 3. Long URL (> 300 chars) accepted cleanly
+        $longUrl = 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?' . str_repeat('param=abcdef123456&', 20) . 'end=1';
+        $this->assertGreaterThan(300, strlen($longUrl));
+        $this->put("/master/film/{$f2->id_film}", [
+            'id_genre' => $genre->id_genre,
+            'judul_film' => 'Film Long URL',
+            'durasi' => 120,
+            'rating_usia' => 'SU',
+            'sinopsis' => 'Tes long url',
+            'poster_url' => $longUrl,
+        ])->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertEquals($longUrl, $f2->fresh()->posterSrc());
+
+        // Clean up
+        $this->delete("/master/film/{$f1->id_film}")->assertRedirect();
+        $this->delete("/master/film/{$f2->id_film}")->assertRedirect();
     }
 }

@@ -347,7 +347,7 @@
               </div>
               <div class="form-group col-md-4">
                 <label class="small font-weight-bold">Uang Diterima (Rp)</label>
-                <input type="number" name="uang_bayar" id="inputUangBayar" min="0" step="1000" class="form-control" placeholder="Kosongkan jika pas">
+                <input type="number" name="uang_bayar" id="inputUangBayar" min="0" step="1" class="form-control" placeholder="Kosongkan jika pas">
                 <div class="mt-1 d-flex flex-wrap" style="gap:4px;">
                   <button type="button" class="btn btn-outline-secondary quick-cash-btn" id="btnCashExact">Uang Pas</button>
                   <button type="button" class="btn btn-outline-secondary quick-cash-btn" data-cash-add="50000">+50rb</button>

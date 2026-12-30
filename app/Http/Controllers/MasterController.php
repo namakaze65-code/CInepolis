@@ -244,6 +244,33 @@ class MasterController extends Controller
         return view('master.film', compact('films', 'genres'));
     }
 
+    private function resolveFilmPoster(Request $request, ?string $fallback = null): ?string
+    {
+        // 1. Prioritas: data URI terkompresi dari browser (cepat & 100% permanen di DB lokal maupun Vercel)
+        $posterData = $request->input('poster_data');
+        if (is_string($posterData) && str_starts_with($posterData, 'data:image/')) {
+            return $posterData;
+        }
+
+        // 2. Fallback: file upload langsung (disimpan permanen sebagai base64 data URI di DB)
+        if ($request->hasFile('poster_file') && $request->file('poster_file')->isValid()) {
+            $file = $request->file('poster_file');
+            $mime = $file->getMimeType() ?: 'image/jpeg';
+            $raw = file_get_contents($file->getRealPath());
+            if ($raw !== false) {
+                return 'data:' . $mime . ';base64,' . base64_encode($raw);
+            }
+        }
+
+        // 3. URL Poster (mendukung URL panjang hingga 2000 karakter maupun data:image/)
+        $posterUrl = trim((string) $request->input('poster_url', ''));
+        if ($posterUrl !== '') {
+            return $posterUrl;
+        }
+
+        return $fallback;
+    }
+
     public function filmStore(Request $request): RedirectResponse
     {
         $data = $request->validate([
@@ -252,14 +279,21 @@ class MasterController extends Controller
             'durasi' => ['required', 'integer', 'min:30', 'max:360'],
             'rating_usia' => ['required', 'in:SU,R13+,D17+,21+'],
             'sinopsis' => ['required', 'string'],
-            'poster_file' => ['nullable', 'image', 'max:2048'],
-            'poster_url' => ['nullable', 'url', 'max:255'],
+            'poster_data' => ['nullable', 'string', 'max:2500000'],
+            'poster_file' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,gif,avif,bmp,jfif', 'max:5120'],
+            'poster_url' => ['nullable', 'string', 'max:2000', function ($attr, $value, $fail) {
+                if ($value && ! str_starts_with($value, 'http://') && ! str_starts_with($value, 'https://') && ! str_starts_with($value, 'data:image/')) {
+                    $fail('URL poster harus diawali dengan https:// atau http://.');
+                }
+            }],
+        ], [
+            'poster_file.mimes' => 'Format poster harus berupa gambar (JPG, PNG, WEBP, GIF, AVIF, atau JFIF).',
+            'poster_file.max' => 'Ukuran file poster maksimal 5 MB.',
+            'poster_file.uploaded' => 'File poster gagal diunggah (ukuran terlalu besar). Gunakan gambar di bawah 5 MB.',
+            'poster_url.max' => 'URL poster terlalu panjang (maksimal 2000 karakter).',
         ]);
 
-        $poster = $data['poster_url'] ?? null;
-        if ($request->hasFile('poster_file')) {
-            $poster = $request->file('poster_file')->store('posters', 'public');
-        }
+        $poster = $this->resolveFilmPoster($request, null);
 
         MasterFilm::create([
             'id_genre' => $data['id_genre'],
@@ -281,18 +315,25 @@ class MasterController extends Controller
             'durasi' => ['required', 'integer', 'min:30', 'max:360'],
             'rating_usia' => ['required', 'in:SU,R13+,D17+,21+'],
             'sinopsis' => ['required', 'string'],
-            'poster_file' => ['nullable', 'image', 'max:2048'],
-            'poster_url' => ['nullable', 'url', 'max:255'],
+            'poster_data' => ['nullable', 'string', 'max:2500000'],
+            'poster_file' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,gif,avif,bmp,jfif', 'max:5120'],
+            'poster_url' => ['nullable', 'string', 'max:2000', function ($attr, $value, $fail) {
+                if ($value && ! str_starts_with($value, 'http://') && ! str_starts_with($value, 'https://') && ! str_starts_with($value, 'data:image/')) {
+                    $fail('URL poster harus diawali dengan https:// atau http://.');
+                }
+            }],
+        ], [
+            'poster_file.mimes' => 'Format poster harus berupa gambar (JPG, PNG, WEBP, GIF, AVIF, atau JFIF).',
+            'poster_file.max' => 'Ukuran file poster maksimal 5 MB.',
+            'poster_file.uploaded' => 'File poster gagal diunggah (ukuran terlalu besar). Gunakan gambar di bawah 5 MB.',
+            'poster_url.max' => 'URL poster terlalu panjang (maksimal 2000 karakter).',
         ]);
 
-        $poster = $film->poster;
-        if ($request->hasFile('poster_file')) {
-            if ($poster && ! str_starts_with($poster, 'http')) {
-                Storage::disk('public')->delete($poster);
-            }
-            $poster = $request->file('poster_file')->store('posters', 'public');
-        } elseif (! empty($data['poster_url'])) {
-            $poster = $data['poster_url'];
+        $oldPoster = $film->poster;
+        $poster = $this->resolveFilmPoster($request, $oldPoster);
+
+        if ($poster !== $oldPoster && $oldPoster && ! str_starts_with($oldPoster, 'http') && ! str_starts_with($oldPoster, 'data:')) {
+            Storage::disk('public')->delete($oldPoster);
         }
 
         $film->update([
@@ -312,7 +353,7 @@ class MasterController extends Controller
         return $this->safeDelete(function () use ($film) {
             $poster = $film->poster;
             $film->delete();
-            if ($poster && ! str_starts_with($poster, 'http')) {
+            if ($poster && ! str_starts_with($poster, 'http') && ! str_starts_with($poster, 'data:')) {
                 Storage::disk('public')->delete($poster);
             }
         }, 'Film');

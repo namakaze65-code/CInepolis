@@ -80,7 +80,7 @@
           </div>
           <div class="form-group">
             <label>Harga (Rp)</label>
-            <input type="number" name="harga" value="{{ $item->harga }}" min="1000" step="1000" class="form-control" required>
+            <input type="number" name="harga" value="{{ $item->harga }}" min="1000" step="1" class="form-control" required>
           </div>
           <div class="form-group">
             <label>Deskripsi</label>
@@ -126,7 +126,7 @@
         </div>
         <div class="form-group">
           <label>Harga (Rp)</label>
-          <input type="number" name="harga" value="45000" min="1000" step="1000" class="form-control" required>
+          <input type="number" name="harga" value="45000" min="1000" step="1" class="form-control" required>
         </div>
         <div class="form-group">
           <label>Deskripsi</label>

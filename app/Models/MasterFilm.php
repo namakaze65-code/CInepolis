@@ -27,7 +27,11 @@ class MasterFilm extends Model
         if (! $this->poster) {
             return null;
         }
-        if (str_starts_with($this->poster, 'http://') || str_starts_with($this->poster, 'https://')) {
+        if (
+            str_starts_with($this->poster, 'http://') ||
+            str_starts_with($this->poster, 'https://') ||
+            str_starts_with($this->poster, 'data:image/')
+        ) {
             return $this->poster;
         }
         return asset('storage/' . $this->poster);
