@@ -16,3 +16,4 @@ database/*.sqlite
 bootstrap/cache/*.php
 .htaccess
 JALANKAN_APLIKASI.bat
+index.php

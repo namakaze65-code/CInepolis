@@ -1,10 +1,24 @@
 <IfModule mod_rewrite.c>
+    <IfModule mod_negotiation.c>
+        Options -MultiViews -Indexes
+    </IfModule>
+
     RewriteEngine On
 
-    # Lindungi file konfigurasi sensitif di root saat diakses lewat XAMPP htdocs
-    RewriteRule ^(\.env|composer\.(json|lock)|artisan|Dockerfile\.vercel|package\.json|phpunit\.xml)$ - [F,L,NC]
+    # Lindungi file konfigurasi sensitif & folder internal Laravel saat diakses lewat XAMPP htdocs
+    RewriteRule ^(\.env|composer\.(json|lock)|artisan|Dockerfile\.vercel|package\.json|phpunit\.xml|JALANKAN_APLIKASI\.bat) - [F,L,NC]
+    RewriteRule ^(app|bootstrap|config|database|docker|resources|routes|storage|tests|vendor)(/|$) - [F,L,NC]
 
-    # Arahkan semua request ke folder public/ Laravel
-    RewriteCond %{REQUEST_URI} !/public/
-    RewriteRule ^(.*)$ public/$1 [L]
+    # Handle Authorization & X-XSRF-Token headers
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+    RewriteCond %{HTTP:x-xsrf-token} .
+    RewriteRule .* - [E=HTTP_X_XSRF_TOKEN:%{HTTP:X-XSRF-Token}]
+
+    # Aset statis langsung dilayani dari folder public/
+    RewriteRule ^(ruangadmin/.*|favicon\.ico|robots\.txt)$ public/$1 [L]
+
+    # Semua route Laravel dijalankan via root index.php agar subfolder URL otomatis dikenali
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteRule ^ index.php [L]
 </IfModule>
